@@ -4,7 +4,11 @@
    ①各户今天的心事（第一人称：答话prompt+前端对话modal用）
    ②今天村里的话（2-4条村民之间的对话：前端「今天村里」+村志引用）
    判重：villagers_memory.json的moodDay==今天则跳过。
-   各户对话记忆（mem）由talk_reply.py负责写，本脚本只养心思。"""
+   各户对话记忆（mem）由talk_reply.py负责写，本脚本只养心思。
+   v152（12/1审计修复）：①进每日cron（village_daily.yml）——原只挂talk触发，TA 11/23后
+   没说话，心思/行程/提议冻19天；judge_build的day=moodDay，村库进项/满意度/农时在下游
+   跟着冻——一根链。②build_plans放JSON最前+max_tokens 1500→3500——4.7-flash带思考链，
+   1500预算一半花在思考上，尾部字段天天被截（GOALS#5「build_plans永远生不出来」）。"""
 import json, urllib.request, urllib.error, time, os, re, sys
 import env_snapshot
 
@@ -104,16 +108,16 @@ prompt = """你是河滩村的「意识」——九户村民的心思由你养�
 九户每户都必须有一条心事和一份行程，一个都不能少：满仓、凤兰、建军、秋生、秀兰、来福、爱香、长贵、银锁。心事要从各人自己的处境和性子里长出来，别照抄村志和村里的话里已有的句子。
 4.5 生计与心愿（v109新）：【生计】段是各户家底和心里惦记的东西（心愿）。心事要贴着生计写——惦记新锄头的会在心里过锄头的事，断顿的愁吃的；村里的话可以带赶集/换东西/借粮的闲话（「明儿逢集，把鸡蛋捎上」）。行程里粮紧的户可以排一段at:"market"（集市街心）。
 4.6 经营（v119）：%s
-4.6 建设（v112）：村里的公共设施由你提议，type只能选：凉亭/花圃/灯柱/石凳/树/水井；near只能选：fire1/fire2/river/market/center/villager:某名。**一天最多2件，贴着村况和节气提**（天热提凉亭、入冬前提灯柱、人多了提石凳水井）——建了的会真出现在地里，村里人看得到用得到。输出加"build_plans"字段：[{"action":"build","type":"凉亭","near":"fire1","note":"不超16字的理由"}]。村里已有的设施：%s。上批工的回音：%s。没有合适的就不提，给空表
+4.6 建设（v112）：村里的公共设施由你提议，type只能选：凉亭/花圃/灯柱/石凳/树/水井；near只能选：fire1/fire2/river/market/center/villager:某名。**一天最多2件，贴着村况和节气提**（天热提凉亭、入冬前提灯柱、人多了提石凳水井）——建了的会真出现在地里，村里人看得到用得到。build_plans放输出JSON最前面（先报工再报心事——放尾部会被截断丢工）：[{"action":"build","type":"凉亭","near":"fire1","note":"不超16字的理由"}]。村里已有的设施：%s。上批工的回音：%s。没有合适的就不提，给空表
 4.6 新心愿提议：家底变了（成交了、东西攒够了）的户，可以起新的惦记。在输出里加"wishes"字段——只给你觉得该起心愿的户（现在没惦记的、或东西够了该换个念想的），每条{"npc":"谁","item":"粮/柴/蛋/布/线/鱼/铁/木/盐/油/钱之一","qty":数量数字,"note":"第一人称短句说清想要什么、为什么"}。别每户都起——一天1到2户正好，心意要有过程。
 只输出JSON，不要别的文字：
-{"minds":[{"npc":"满仓","mood":"一个字","thought":"……"}],"talks":[{"a":"满仓","b":"秋生","text":"……"}],"wishes":[{"npc":"满仓","item":"铁","qty":1,"note":"……"}],"sched":{"满仓":[{"t":0.25,"at":"plot","act":"build"},{"t":0.5,"at":"fire1","act":"chat"},{"t":0.65,"at":"well","act":"drawWater"},{"t":0.78,"at":"river","act":"lookWater"},{"t":0.92,"at":"home"}]}}""" % (day, recent[:240], mem_block, ENV, REL, RY, ROAD, BIRD, ECON, HUNGRY_TXT, BUILT_TXT, BFB_TXT, CK_TXT)
+{"build_plans":[{"action":"build","type":"凉亭","near":"fire1","note":"不超16字的理由"}],"minds":[{"npc":"满仓","mood":"一个字","thought":"……"}],"talks":[{"a":"满仓","b":"秋生","text":"……"}],"wishes":[{"npc":"满仓","item":"铁","qty":1,"note":"……"}],"sched":{"满仓":[{"t":0.25,"at":"plot","act":"build"},{"t":0.5,"at":"fire1","act":"chat"},{"t":0.65,"at":"well","act":"drawWater"},{"t":0.78,"at":"river","act":"lookWater"},{"t":0.92,"at":"home"}]}}""" % (day, recent[:240], mem_block, ENV, REL, RY, ROAD, BIRD, ECON, HUNGRY_TXT, BUILT_TXT, BFB_TXT, CK_TXT)
 
 def call(model, backoff=0):
     if backoff:
         print('  限流，退避%d秒重试' % backoff)
         time.sleep(backoff)
-    body = json.dumps({'model': model, 'messages': [{'role': 'user', 'content': prompt}], 'max_tokens': 1500, 'temperature': 0.8}).encode()
+    body = json.dumps({'model': model, 'messages': [{'role': 'user', 'content': prompt}], 'max_tokens': 3500, 'temperature': 0.8}).encode()   # v152：1500不够思考链+九户全量JSON，尾部天天截
     req = urllib.request.Request('https://open.bigmodel.cn/api/paas/v4/chat/completions', data=body,
         headers={'Authorization': 'Bearer ' + os.environ['ZHIPU_KEY'], 'Content-Type': 'application/json'})
     r = json.load(urllib.request.urlopen(req, timeout=120))

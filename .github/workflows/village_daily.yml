@@ -21,6 +21,10 @@ jobs:
           python-version: '3.11'
       - name: 村里的生计（消耗+进项+农时+事件——本地确定性）
         run: python3 scripts/village_economy.py
+      - name: 判定者的心思（心事+村里的话+行程+建设提议——幂等，每天第一窗生成）   # v152：原只挂talk触发，TA 11/23后没说话→心思/村库/提议冻19天（12/1审计）——搬进每日cron；judge_build的day=moodDay靠它推进
+        run: python3 scripts/villager_minds.py
+        env:
+          ZHIPU_KEY: ${{ secrets.ZHIPU_KEY }}
       - name: 判定者建设账（ack消费+失败回流重试+农时因果）
         run: python3 scripts/judge_build.py
       - name: 推送
