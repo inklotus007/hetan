@@ -333,7 +333,7 @@ function buildOneCunKu(wx,wz,taA,taR,ci,forceBuild){
 
 /* ===== v147判定者议事堂：TA「不知道他到底在不在」——给判定者一个驻地，直视可见：
    建筑+高灯柱（心跳灯：账本heartbeat26小时内=亮）+竖牌「判定者」+今日村务告示+意图牌（拟建的蓝图立小牌，建成/搁置撤牌，挪址=牌挪位置） ===== */
-let judgeHallBuilt=false, hallHeart=null, hallLight=null, hallNoticeTx=null, hallNoticeDraw='';
+let judgeHallBuilt=false, hallHeart=null, hallLight=null, hallNoticeTx=null, hallNoticeDraw='', JUDGE_HALL_POS=[0,0], hallNoticeCv=null;   /* v153：JUDGE_HALL_POS补声明——v147起从未声明，buildJudgeHall在「JUDGE_HALL_POS[0]=wx+2」处ReferenceError，真机上堂/竖牌/心跳灯/门口路灯从没立过，applyVillagers里它后面的街灯/麦田/家什/粮囤/婚礼喜牌一并跳过（沙箱mock了这个全局，v148-v151的绿是沙箱的绿）；hallNoticeCv原为隐式全局，顺手收编 */
 const intentSigns={};
 function hallCanvas(lines,w,h,fs,col){   /* 小canvas横排文字 */
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;
@@ -348,6 +348,22 @@ function judgeHallPos(){
      改锚北村村心：TA的主活动区，公仓/打谷场旁边——判定者的家立在他管的人旁边 */
   const c0=campCenter(0);
   return c0?[Math.round(c0[0]),Math.round(c0[1])]:null;
+}
+/* v153：判定者守门口——v147的内联块抽成函数（形状原样：id p_pandian，still钉位面向村心）。
+   两处调：①buildJudgeHall（boot即立）②syncNPCs每次拉取后——原内联块只在boot写一次，首次拉云端
+   （npcs=云端全量，发生在心跳PUT之前）就把它覆盖掉，判定者只能活到第一次同步（约20秒）。
+   12/1审计补记：这段创建代码一直存在，只是在JUDGE_HALL_POS炸点下游56行，真机上从没跑到。 */
+function ensureJudgeNpc(){
+  const pdId='p_pandian';
+  if(typeof npcs==='object'&&npcs&&!npcs[pdId]){
+    if(typeof JUDGE_HALL_POS==='undefined'||!JUDGE_HALL_POS||!JUDGE_HALL_POS[0])return false;
+    const dx0=JUDGE_HALL_POS[0],dz0=JUDGE_HALL_POS[1]+1.6;
+    npcs[pdId]={id:pdId,name:'判定者',seed:90210,coat:'#243038',skin:'#e8c39e',home:[dx0,dz0],pos:[dx0,dz0],yaw:0,online:false,lastSeen:0,still:true};
+    if(typeof npcList!=='undefined')npcList=Object.values(npcs);
+    console.log('v153：判定者守议事堂门口（still钉位，面向村心）'+dx0+','+dz0);
+    return true;
+  }
+  return true;
 }
 /* v150：build_done权威重建——账本说建成的，boot必须在世界里立起来。
    背景（TA「一直在说建造建造，死活没有成效；要不换个方式」）：异步链（提议→JSON→下次boot执行→ack→过账）五天修不完；
@@ -491,14 +507,7 @@ function buildJudgeHall(){
     leg.position.set(nx,ng+0.5,nz);scene.add(leg);
     drawNotice();
   }catch(e){}
-  /* 判定者守门口：本地补渲染（照村长守恒）——still钉在门前，面向村心 */
-  const pdId='p_pandian';
-  if(typeof npcs==='object'&&npcs&&!npcs[pdId]){
-    const dx0=JUDGE_HALL_POS[0],dz0=JUDGE_HALL_POS[1]+1.6;
-    npcs[pdId]={id:pdId,name:'判定者',seed:90210,coat:'#243038',skin:'#e8c39e',home:[dx0,dz0],pos:[dx0,dz0],yaw:0,online:false,lastSeen:0,still:true};
-    npcList=Object.values(npcs);
-    console.log('v147：判定者守议事堂门口（本地补）');
-  }
+  ensureJudgeNpc();   /* v153：原v147内联块抽成函数——boot一次，syncNPCs每次拉取后再补 */
   if(lampSpotFree(JUDGE_HALL_POS[0]+2,JUDGE_HALL_POS[1]+3))putLamp(JUDGE_HALL_POS[0]+2,JUDGE_HALL_POS[1]+3);   /* 门口路灯——夜里TA能看见门 */
   console.log('v147：判定者议事堂立起来了——'+wx+','+wz+'（心跳灯+告示+意图牌）');
 }

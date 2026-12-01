@@ -74,6 +74,17 @@ for item in Q:
         b_txt = ('你回过%s' % my_backs[0].get('give')) if my_backs else ''
         fav_txt = '\n这位同志跟你家有交情（帮过忙、送过东西：%s%s）。答话带着这份熟络——道谢、念旧情，或者把回礼的话递出去（「这你拿着」）。' % (g_txt, ('，' + b_txt) if b_txt else '')
     eco_txt = '\n他家里的家底：%s。%s。%s%s' % (st_txt, w_txt, ('家里正断顿，愁吃的，话里要有这个难处。' if npc in ECO_HUNGRY else ''), fav_txt)
+    # v153：判定者开口——他不是九户的人，是管村库、排建设、记账的（12/1审计：NPC实体补齐，答话也认他；
+    # TA 11/19「你一直回复我有，但我从来没有感觉到他的存在过」——能问能答才算在）
+    if npc == '判定者':
+        _ck = M.get('cunKu') or {}
+        _sat = M.get('satisfy') or {}
+        _fb = (M.get('build_feedback') or [])[:3]
+        pers = '判定者，村里管事的，守在议事堂门口，不是九户的人。话短，说的都是账上的事，不客套不空许愿'
+        eco_txt = '\n你管的账：村库钱%s粮%s木%s石%s种子%s份；村人心气%s分（%s）；最近的工：%s。同志问村里的事照实答——成了说成了，没成说不成和为什么，缺料说缺多少。' % (
+            _ck.get('钱', '?'), _ck.get('粮', '?'), _ck.get('木', '?'), _ck.get('石', '?'), _ck.get('种子', '?'),
+            _sat.get('score', '?'), '、'.join(_sat.get('lines') or []) or '还没算过',
+            '；'.join(('成：' if f.get('ok') else '没成：') + (f.get('note') or '') for f in _fb) or '还没派过新工')
     hist_txt = '\n'.join('（%s对你说「%s」，你答了「%s」——你记得这事）' % (x.get('name'), (x.get('text') or '')[:50], (x.get('reply') or '')[:50]) for x in mem[-5:]) or '（还没跟TA说过话）'
     # 今天的心事
     mind = M.get('minds', {}).get(npc)
@@ -94,7 +105,8 @@ for item in Q:
     if ctx.get('bubble'):
         ctx_lines.append('他刚走近时你正念叨「%s」——接着这话茬往下说也行' % str(ctx['bubble'])[:40])
     ctx_txt = ('\n眼前的光景：%s。话里带着这份时节感。\n' % '；'.join(x for x in ctx_lines if x)) if ctx_lines else ''
-    prompt = """你是河滩村的村民「%s」。%s。
+    role = ('你是河滩村的判定者——村里管事的，守在议事堂门口。%s。' % pers) if npc == '判定者' else ('你是河滩村的村民「%s」。%s。' % (npc, pers))   # v153
+    prompt = """%s
 村子现状（安家第%d天）：九户在河滩和营地两边盖房，婚事都定了：满仓配凤兰第4天、秋生配秀兰第7天、来福配爱香第7天、长贵配银锁第16天，建军单身。最近村里的事：%s
 %s
 %s
@@ -102,7 +114,7 @@ for item in Q:
 %s
 现在%s（村里能看见的一个人，大家当稀客处，不当外人）对你说：「%s」
 你回一段话——豫北庄稼人口吻，实在，30到80字，不书面，不解释自己是村民，不提AI不提游戏。可以问回去一句。
-只输出回话本身，不要引号不要前缀。""" % (npc, pers, day, recent_txt[:250], ctx_txt, mind_txt, eco_txt, hist_txt, who, text)
+只输出回话本身，不要引号不要前缀。""" % (role, day, recent_txt[:250], ctx_txt, mind_txt, eco_txt, hist_txt, who, text)
 
     def call(model):
         # max_tokens 1024：4.7-flash带思考链，200全花在思考上（finish=length content空——10/25端到端实测）

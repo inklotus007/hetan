@@ -467,6 +467,7 @@ function syncNPCs(){
   ghGet(NPCS_URL).then(({sha,data})=>{
     npcSha=sha;
     npcs=(data&&data.npcs)||{};   /* v140：填全局（原局部const让60_judge/80_tools永远typeof undefined） */
+    if(typeof ensureJudgeNpc==='function')ensureJudgeNpc();   /* v153：云端没判定者就合成一具still身体（守议事堂门口），随下次心跳PUT上云 */
     const now=Date.now();
     const moved=Math.hypot(p.x-npcLastPutPos[0],p.z-npcLastPutPos[1])>=6;
     if(now-npcLastPut>=120000||moved){
