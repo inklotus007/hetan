@@ -254,7 +254,11 @@ for d in range(start, day + 1):
         if S[a].get(ia, 0) >= qa: continue
         if ia == '钱':   # 攒钱型心愿：钱慢慢攒，不撮合
             continue
-        cost = PRICE.get(ia, 2) * qa
+        # v154：无价=无货——PRICE表里没有的（锄头镰刀铁锅刨子等农具）不走默认价假买。
+        # 修假成不修路径走到底：默认价也是路径，集市无铁器，愿站着等真路径（铁匠机制/同志的礼/GLM事件）。
+        _px = PRICE.get(ia)
+        if _px is None: continue
+        cost = _px * qa
         # 钱和粮都算硬通货：优先花粮，粮不够花钱
         pay_g = min(S[a].get('粮', 0), cost)
         pay_m = max(0.0, cost - pay_g) / PRICE['钱'] if S[a].get('粮', 0) < cost else 0
