@@ -215,8 +215,12 @@ if need_mood:
         M['wishes'][n] = w
         print('  新心愿挂账：', n, '想要', w['note'][:24])
     # v112：建设提案权——意图入库（物理全在客户端执行，ack回账见judge_build.py）
+    # v154叠图纸：同type+near的提案已在案就不重复立——图纸一张，不是每天一张（b18408a里凉亭叠到6条的修法）
     M.setdefault('build_plans', [])
     for p in (plans_new or [])[:2]:
+        if any(x.get('type') == p.get('type') and x.get('near') == p.get('near') for x in M['build_plans']):
+            print('  提案已在案不叠：', p['type'], '@', p['near'])
+            continue
         M['build_plans'].append(p)
         print('  建设提案：', p['type'], '@', p['near'], '—', p['note'][:18])
 if need_sched:
