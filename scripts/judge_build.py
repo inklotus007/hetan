@@ -276,6 +276,17 @@ for p in plans:
         ack = ack_by_id.get(p.get('id')) or {}
         ok = ack.get('ok', False)   # v147修：ok先取后用——原260行rec引用ok在其赋值之前，首个ack即NameError，11/16起每次崩，ack三天没被消费
         why = (ack.get('why') or ('建成：' + (p.get('note') or '')))[:60]
+        # v155图纸对账：同type+near已真建成（done里有ok记录）的图纸再被ack——不付钱不重记，consume掉。
+        # 根：凉亭day41×4+day59×6十笔回执全落[323,358]一个锚——村库付了十份木12石6立一座亭。
+        # plans查重（v154）只查plans没查done：b001是去重后留的重影，再ack一次就再扣一次。
+        # 灯柱/石凳真要成排建时按at坐标放开——今天先堵重影。
+        if p.get('type') in BUILD_TYPES and any(
+                d.get('type') == p.get('type') and d.get('near') == p.get('near') and d.get('ok')
+                for d in done):
+            new_feedback.append({'ok': True, 'note': (p.get('note') or '')[:24],
+                                 'why': ('%s（%s）已建成——这份是重影图纸，不重复付工钱' % (p.get('type'), p.get('near')))[:60], 'day': day})
+            changed = True
+            continue
         if (not ok) and p.get('type') in BUILD_TYPES:
             retry = int(p.get('retry') or 0) + 1
             if retry <= MAX_RETRY:
