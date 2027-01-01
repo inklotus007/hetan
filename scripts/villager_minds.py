@@ -204,7 +204,7 @@ if need_mood:
     M['today'] = {'day': day, 'talks': talks}
     for x in minds:
         M['minds'][x['npc']] = {'mood': x['mood'], 'thought': x['thought']}
-    # v109：GLM新心愿提议挂账（只挂空位；挂超24天的旧心愿自然过期换新）
+    # v109：GLM新心愿提议挂账（只挂空位；挂超18天的旧心愿自然过期换新（village_economy.py>18先清——v156把注释对齐代码，24是v109注释笔误））
     M.setdefault('wishes', {})
     for w in (wishes_new or []):
         n = w['npc']

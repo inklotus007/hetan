@@ -165,8 +165,10 @@ for d in range(start, day + 1):
         for (item, base, jit) in LIVELIHOOD[n]:
             gain = max(0, round(base + (rnd(n, d, hash(item) % 97) - 0.5) * 2 * jit, 1))
             if gain > 0: S[n][item] = round(S[n].get(item, 0) + gain, 1)
-    # 3. 游戏日窗口（v111改相对游戏日——原用绝对纪元日取模，和前端村历差一个up偏移，集日/收成全歪：v109隐藏错账今天对齐）
-    g_lo = 4 * d - 1
+    # 3. 游戏日窗口（v156四宽：叙事日d的游戏日就是[4d..4d+3]，与前端isMarketDay同式——
+    #    原g_lo=4d-1借了前一日最后一个游戏日，五宽必含5的倍数=天天开集，v109起永真式；
+    #    4d-1整段落在前一日，去掉不漏不重：每个游戏日只被包含它的那个叙事日检查）
+    g_lo = 4 * d
     g_hi = 4 * d + 3
     has_market = any((g % 30) % 5 == 0 for g in range(g_lo, g_hi + 1))
     # 4. 断顿互助（粮快见底的户先找粮最厚的借——提前到1.5斤，别饿过了才借）
