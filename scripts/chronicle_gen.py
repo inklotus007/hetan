@@ -11,7 +11,11 @@ V = json.load(open('villagers.json'))
 try:
     M = json.load(open('villagers_memory.json'))
     _talks = (M.get('today') or {}).get('talks') or []
-    talks_txt = ('今天村里的话（写章时可以化进来，让章里有对话）：' + '；'.join('%s对%s说「%s」' % (t.get('a'), t.get('b'), t.get('text')) for t in _talks[:4])) if _talks else ''
+    # v157实底闸（chronicle侧）：同志的话只来自游戏端本人——a=同志的talks是模板编的（day71实测：
+    # TA零在线仍有两条「同志说」，源头是mem旧账换时间），村志只信村民说、同志被说
+    _talks = [t for t in _talks if t.get('a') != '同志']
+    # v157实底闸：talks每条只是单向一句话——只有说话人真说了这句，被说到的人没答话，别替他答
+    talks_txt = ('今天村里的话（写章时可以化进来，让章里有对话。注意：下面每条都是单向的一句话，只有说话的人真的说了这句——被说到的人没有答话，写章时别替他答、别写他「回答/答应/应了」）：' + '；'.join('%s对%s说「%s」' % (t.get('a'), t.get('b'), t.get('text')) for t in _talks[:4])) if _talks else ''
 except Exception:
     talks_txt = ''
 C = json.load(open('chronicle.json'))
@@ -44,7 +48,7 @@ try:
     ECON = open('economy_summary.txt').read().strip()
 except Exception:
     ECON = ''
-today_desc = ('今日大事：' + '；'.join(events)) if events else '今天村里没有大事——写日常：谁家房顶又上了一层、火塘边谁说了什么、天好天坏、孩子们绕着火塘跑。'
+today_desc = ('今日大事：' + '；'.join(events)) if events else '今天村里没有大事——写日常：火塘边谁说了什么（贴「村里的话」，只有说话的人说了）、天好天坏、谁家盖房到几成（贴「处境」里的实际进度，没动就说没动）。'
 
 prompt = """你是河滩世界村志的记史人。这个世界是3D像素村庄，两个部落安家在世界中部，村心各一堆火，九户村民，房屋按晴日进度慢慢盖，下雨停工。
 命定事实：九户=满仓、建军（单身）、秋生、秀兰、凤兰、爱香、长贵、来福、银锁。婚事：满仓配凤兰第4天、秋生配秀兰第7天、来福配爱香第7天、长贵配银锁第16天。孩子名册：%s（%s）——都还没出生（各自出生日见括号），别写他们出场。
